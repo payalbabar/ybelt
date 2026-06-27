@@ -33,6 +33,7 @@ impl PollContract {
         );
     }
 
+
     pub fn get_results(env: Env) -> Vec<u32> {
         env.storage()
             .persistent()
@@ -40,4 +41,7 @@ impl PollContract {
             .unwrap_or(Vec::new(&env))
     }
 }
+
+mod test;
+
 
