@@ -1,5 +1,5 @@
 #![no_std]
-use soroban_sdk::{contract, contractimpl, Env, Address, Vec, Map, Symbol};
+use soroban_sdk::{contract, contractimpl, Env, Address, Vec, Symbol};
 
 #[contract]
 pub struct PollContract;
@@ -33,7 +33,6 @@ impl PollContract {
         );
     }
 
-
     pub fn get_results(env: Env) -> Vec<u32> {
         env.storage()
             .persistent()
@@ -43,5 +42,3 @@ impl PollContract {
 }
 
 mod test;
-
-

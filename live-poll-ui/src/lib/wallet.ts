@@ -1,75 +1,77 @@
-// Real StellarWalletsKit integration for Level 2
-// In production, install: npm install @creit.tech/stellar-wallets-kit
+// Real StellarWalletsKit integration
+// @creit.tech/stellar-wallets-kit is installed in package.json
 
-// Mock setup for demo - replace with real StellarWalletsKit in production
-export interface IWalletKit {
-  setSelectedWallet(type: string): void;
-  connect(): Promise<string>;
-  getPublicKey(): Promise<string>;
-  signTransaction(xdr: string): Promise<string>;
-}
+import {
+  StellarWalletsKit,
+  WalletNetwork,
+  allowAllModules,
+  FREIGHTER_ID,
+  ALBEDO_ID,
+  XBULL_ID,
+  LOBSTR_ID,
+} from "@creit.tech/stellar-wallets-kit";
 
-let walletsKit: IWalletKit | null = null;
+let kit: StellarWalletsKit | null = null;
 
-export function initializeWallets(): IWalletKit {
-  if (walletsKit) return walletsKit;
-
-  // Production: use real StellarWalletsKit
-  // import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit";
-  // walletsKit = new StellarWalletsKit({...});
-
-  // For now, return a mock that can be replaced
-  walletsKit = {
-    setSelectedWallet: (type: string) => console.log(`Wallet set to: ${type}`),
-    connect: async () => generateMockAddress(),
-    getPublicKey: async () => generateMockAddress(),
-    signTransaction: async (xdr: string) => generateMockTxHash(),
-  };
-
-  return walletsKit;
-}
-
-export async function connectWallet(walletType: string) {
-  const kit = initializeWallets();
-  kit.setSelectedWallet(walletType);
-  const result = await kit.connect();
-  return result;
-}
-
-export function getWalletsKit(): IWalletKit {
-  if (!walletsKit) {
-    initializeWallets();
+export function getWalletsKit(): StellarWalletsKit {
+  if (!kit) {
+    kit = new StellarWalletsKit({
+      network: WalletNetwork.TESTNET,
+      selectedWalletId: FREIGHTER_ID,
+      modules: allowAllModules(),
+    });
   }
-  return walletsKit!;
+  return kit;
+}
+
+export async function connectWallet(walletId: string): Promise<string> {
+  const walletsKit = getWalletsKit();
+
+  // Set the selected wallet
+  await walletsKit.setWallet(walletId);
+
+  // Open connect modal and wait for connection
+  return new Promise((resolve, reject) => {
+    walletsKit.openModal({
+      onWalletSelected: async (option) => {
+        try {
+          walletsKit.setWallet(option.id);
+          const { address } = await walletsKit.getAddress();
+          resolve(address);
+        } catch (e) {
+          reject(new Error("Wallet connection failed: " + String(e)));
+        }
+      },
+      onClosed: () => {
+        reject(new Error("Wallet modal closed by user"));
+      },
+    });
+  });
 }
 
 export async function getUserPublicKey(): Promise<string> {
   try {
-    const kit = getWalletsKit();
-    const address = await kit.getPublicKey();
+    const walletsKit = getWalletsKit();
+    const { address } = await walletsKit.getAddress();
     return address;
   } catch (error) {
     throw new Error("Failed to get public key: " + String(error));
   }
 }
 
-export async function signTransaction(xdr: string): Promise<string> {
+export async function signTransaction(
+  xdr: string,
+  networkPassphrase: string = "Test SDF Network ; September 2015"
+): Promise<string> {
   try {
-    const kit = getWalletsKit();
-    const signed = await kit.signTransaction(xdr);
-    return signed;
+    const walletsKit = getWalletsKit();
+    const address = await getUserPublicKey();
+    const { signedTxXdr } = await walletsKit.signTransaction(xdr, {
+      address,
+      networkPassphrase,
+    });
+    return signedTxXdr;
   } catch (error) {
     throw new Error("Failed to sign transaction: " + String(error));
   }
 }
-
-// Helper functions for mocking
-function generateMockAddress(): string {
-  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  return "G" + Array.from({ length: 55 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
-}
-
-function generateMockTxHash(): string {
-  return Array.from({ length: 64 }, () => "0123456789abcdef"[Math.floor(Math.random() * 16)]).join("");
-}
-
