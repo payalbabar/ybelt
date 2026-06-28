@@ -1,58 +1,40 @@
-// Real StellarWalletsKit integration
-// @creit.tech/stellar-wallets-kit is installed in package.json
+import { StellarWalletsKit, Networks } from "@creit.tech/stellar-wallets-kit";
+import { FREIGHTER_ID, FreighterModule } from "@creit.tech/stellar-wallets-kit/modules/freighter";
+import { ALBEDO_ID, AlbedoModule } from "@creit.tech/stellar-wallets-kit/modules/albedo";
+import { XBULL_ID, xBullModule } from "@creit.tech/stellar-wallets-kit/modules/xbull";
+import { LOBSTR_ID, LobstrModule } from "@creit.tech/stellar-wallets-kit/modules/lobstr";
 
-import {
-  StellarWalletsKit,
-  WalletNetwork,
-  allowAllModules,
-  FREIGHTER_ID,
-  ALBEDO_ID,
-  XBULL_ID,
-  LOBSTR_ID,
-} from "@creit.tech/stellar-wallets-kit";
+let initialized = false;
 
-let kit: StellarWalletsKit | null = null;
-
-export function getWalletsKit(): StellarWalletsKit {
-  if (!kit) {
-    kit = new StellarWalletsKit({
-      network: WalletNetwork.TESTNET,
+export function initKit() {
+  if (!initialized) {
+    StellarWalletsKit.init({
+      network: Networks.TESTNET,
       selectedWalletId: FREIGHTER_ID,
-      modules: allowAllModules(),
+      modules: [
+        new FreighterModule(),
+        new AlbedoModule(),
+        new xBullModule(),
+        new LobstrModule(),
+      ],
     });
+    initialized = true;
   }
-  return kit;
 }
 
 export async function connectWallet(walletId: string): Promise<string> {
-  const walletsKit = getWalletsKit();
-
-  // Set the selected wallet
-  await walletsKit.setWallet(walletId);
-
-  // Open connect modal and wait for connection
-  return new Promise((resolve, reject) => {
-    walletsKit.openModal({
-      onWalletSelected: async (option) => {
-        try {
-          walletsKit.setWallet(option.id);
-          const { address } = await walletsKit.getAddress();
-          resolve(address);
-        } catch (e) {
-          reject(new Error("Wallet connection failed: " + String(e)));
-        }
-      },
-      onClosed: () => {
-        reject(new Error("Wallet modal closed by user"));
-      },
-    });
-  });
+  initKit();
+  if (walletId) {
+    StellarWalletsKit.setWallet(walletId);
+  }
+  const { address } = await StellarWalletsKit.getAddress();
+  return address;
 }
 
 export async function getUserPublicKey(): Promise<string> {
+  initKit();
   try {
-    const walletsKit = getWalletsKit();
-    const { address } = await walletsKit.getAddress();
+    const { address } = await StellarWalletsKit.getAddress();
     return address;
   } catch (error) {
     throw new Error("Failed to get public key: " + String(error));
@@ -63,10 +45,10 @@ export async function signTransaction(
   xdr: string,
   networkPassphrase: string = "Test SDF Network ; September 2015"
 ): Promise<string> {
+  initKit();
   try {
-    const walletsKit = getWalletsKit();
     const address = await getUserPublicKey();
-    const { signedTxXdr } = await walletsKit.signTransaction(xdr, {
+    const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
       address,
       networkPassphrase,
     });
